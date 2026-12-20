@@ -1,0 +1,6 @@
+{
+  "name": "Indoor Cricket",
+  "description": "Indoor cricket scorecard, 3D-flip player profile cards, custom series builder, Fast/Spin bowling splits, and offline JSON backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
