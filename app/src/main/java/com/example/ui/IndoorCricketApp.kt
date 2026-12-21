@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -286,64 +288,71 @@ fun IndoorCricketApp(viewModel: CricketViewModel = viewModel()) {
                             .widthIn(max = 760.dp)
                             .fillMaxWidth()
                     ) {
-                        when (state.currentTab) {
-                            AppTab.MATCH -> MatchSetupScreen(
-                                state = state,
-                                preselectedSeriesId = preselectedSeriesForSetup,
-                                onStartMatch = { s, title, a, b, toss, bat1, ov, sb, wBall, leaveOut ->
-                                    preselectedSeriesForSetup = null
-                                    viewModel.startMatch(s, title, a, b, toss, bat1, ov, sb, wBall, leaveOut)
-                                },
-                                onResumeMatch = { viewModel.resumeMatch(it) },
-                                onOpenWizard = { viewModel.openOnboarding() },
-                                onLoadDemo = { viewModel.loadDemoSquad() }
-                            )
+                        Crossfade(
+                            targetState = state.currentTab,
+                            animationSpec = tween(durationMillis = 190),
+                            label = "tab_crossfade"
+                        ) { tab ->
+                            when (tab) {
+                                AppTab.MATCH -> MatchSetupScreen(
+                                    state = state,
+                                    preselectedSeriesId = preselectedSeriesForSetup,
+                                    onStartMatch = { s, title, a, b, toss, bat1, ov, sb, wBall, leaveOut ->
+                                        preselectedSeriesForSetup = null
+                                        viewModel.startMatch(s, title, a, b, toss, bat1, ov, sb, wBall, leaveOut)
+                                    },
+                                    onResumeMatch = { viewModel.resumeMatch(it) },
+                                    onAddPlayer = { showAddPlayerSheet = true },
+                                    onOpenWizard = { viewModel.openOnboarding() },
+                                    onLoadDemo = { viewModel.loadDemoSquad() }
+                                )
 
-                            AppTab.LIVE -> LiveScorerScreen(
-                                state = state,
-                                onGoToSetup = { viewModel.selectTab(AppTab.MATCH) },
-                                onRecordBall = { r, ex, exR, legal, wk -> viewModel.recordBall(r, ex, exR, legal, wk) },
-                                onUpdateDelivery = { viewModel.updateDelivery(it) },
-                                onUndo = { viewModel.undoLastBall() },
-                                onSetBowlingStyle = { viewModel.setBowlingStyle(it) },
-                                onSetWidePending = { viewModel.setWidePending(it) },
-                                onSetBallCounted = { viewModel.setBallCountedToggle(it) },
-                                onSwapStrike = { viewModel.swapStrike() },
-                                onChangeBatter = { viewModel.changeBatter(it) },
-                                onChangeBowler = { viewModel.changeBowler(it) },
-                                onStartSecondInnings = { viewModel.startSecondInnings() },
-                                onFinishMatch = { viewModel.finishMatch() }
-                            )
+                                AppTab.LIVE -> LiveScorerScreen(
+                                    state = state,
+                                    onGoToSetup = { viewModel.selectTab(AppTab.MATCH) },
+                                    onRecordBall = { r, ex, exR, legal, wk -> viewModel.recordBall(r, ex, exR, legal, wk) },
+                                    onUpdateDelivery = { viewModel.updateDelivery(it) },
+                                    onUndo = { viewModel.undoLastBall() },
+                                    onSetBowlingStyle = { viewModel.setBowlingStyle(it) },
+                                    onSetWidePending = { viewModel.setWidePending(it) },
+                                    onSetBallCounted = { viewModel.setBallCountedToggle(it) },
+                                    onSwapStrike = { viewModel.swapStrike() },
+                                    onChangeBatter = { viewModel.changeBatter(it) },
+                                    onChangeBowler = { viewModel.changeBowler(it) },
+                                    onStartSecondInnings = { viewModel.startSecondInnings() },
+                                    onFinishMatch = { viewModel.finishMatch() }
+                                )
 
-                            AppTab.CARDS -> CardsHubScreen(
-                                state = state,
-                                onOpenWizard = { viewModel.openOnboarding() },
-                                onLoadDemo = { viewModel.loadDemoSquad() },
-                                onUpdatePhotoUri = { p, uri -> viewModel.updatePlayerPhotoFromUri(p, uri) },
-                                onUpdatePhotoFile = { p, f -> viewModel.updatePlayerPhotoFromFile(p, f) },
-                                onUpdateTier = { p, tier -> viewModel.updatePlayerTierOverride(p, tier) },
-                                onDeletePlayer = { viewModel.deletePlayer(it) },
-                                onShareCard = { p, st, label -> viewModel.sharePlayerCard(p, st, label) }
-                            )
+                                AppTab.CARDS -> CardsHubScreen(
+                                    state = state,
+                                    onOpenWizard = { viewModel.openOnboarding() },
+                                    onLoadDemo = { viewModel.loadDemoSquad() },
+                                    onUpdatePhotoUri = { p, uri -> viewModel.updatePlayerPhotoFromUri(p, uri) },
+                                    onUpdatePhotoFile = { p, f -> viewModel.updatePlayerPhotoFromFile(p, f) },
+                                    onUpdateTier = { p, tier -> viewModel.updatePlayerTierOverride(p, tier) },
+                                    onDeletePlayer = { viewModel.deletePlayer(it) },
+                                    onShareCard = { p, st, label -> viewModel.sharePlayerCard(p, st, label) }
+                                )
 
-                            AppTab.SERIES -> SeriesHubScreen(
-                                state = state,
-                                onCreateSeriesClick = { showCreateSeriesSheet = true },
-                                onTogglePlayerInSeries = { s, pid -> viewModel.togglePlayerInSeries(s, pid) },
-                                onDeleteSeries = { viewModel.deleteSeries(it) },
-                                onPlaySeries = { s ->
-                                    preselectedSeriesForSetup = s.id
-                                    viewModel.selectTab(AppTab.MATCH)
-                                }
-                            )
+                                AppTab.SERIES -> SeriesHubScreen(
+                                    state = state,
+                                    onCreateSeriesClick = { showCreateSeriesSheet = true },
+                                    onTogglePlayerInSeries = { s, pid -> viewModel.togglePlayerInSeries(s, pid) },
+                                    onDeleteSeries = { viewModel.deleteSeries(it) },
+                                    onPlaySeries = { s ->
+                                        preselectedSeriesForSetup = s.id
+                                        viewModel.selectTab(AppTab.MATCH)
+                                    }
+                                )
 
-                            AppTab.CAREER -> CareerLedgerScreen(
-                                state = state,
-                                onOpenMatchSummary = { summaryMatch = it },
-                                onShareMatchPoster = { viewModel.shareMatchPoster(it) },
-                                onDeleteMatch = { viewModel.deleteMatch(it) },
-                                onLoadDemo = { viewModel.loadDemoSquad() }
-                            )
+                                AppTab.CAREER -> CareerLedgerScreen(
+                                    state = state,
+                                    onOpenMatchSummary = { summaryMatch = it },
+                                    onShareMatchPoster = { viewModel.shareMatchPoster(it) },
+                                    onDeleteMatch = { viewModel.deleteMatch(it) },
+                                    onLoadDemo = { viewModel.loadDemoSquad() }
+                                )
+                            }
                         }
 
                         // Milestone Celebration Toast Overlay

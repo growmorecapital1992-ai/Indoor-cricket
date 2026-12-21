@@ -90,6 +90,7 @@ fun MatchSetupScreen(
         leaveWithoutContactIsOut: Boolean
     ) -> Unit,
     onResumeMatch: (String) -> Unit,
+    onAddPlayer: () -> Unit,
     onOpenWizard: () -> Unit,
     onLoadDemo: () -> Unit
 ) {
@@ -275,8 +276,19 @@ fun MatchSetupScreen(
 
         // Step 2: Matchup Title & Player Pickers
         item {
-            Text("2. MATCHUP & PLAYERS", style = MaterialTheme.typography.labelSmall, color = TextMuted)
-            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("2. MATCHUP & PLAYERS", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                FilterChip(
+                    selected = false,
+                    onClick = onAddPlayer,
+                    label = { Text("+ Add Player", fontSize = 11.sp) }
+                )
+            }
+            Spacer(Modifier.height(4.dp))
             OutlinedTextField(
                 value = customTitle,
                 onValueChange = { customTitle = it },
@@ -399,9 +411,23 @@ fun MatchSetupScreen(
             }
         }
 
-        // Start Match Button
+        // Start Match Button + Active Rule Summary
         item {
             val valid = teamA.isNotEmpty() && teamB.isNotEmpty()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                RuleBadge(if (noLimitOvers) "No Limit Overs" else "$oversValue Overs", accent = PitchEmerald)
+                RuleBadge(strikeBehavior.label, accent = SapphireBlue)
+                RuleBadge(if (widesCountAsBall) "Wide = Legal Ball" else "Wide = Re-bowl", accent = FloodlightAmber)
+                if (leaveOutRule) {
+                    RuleBadge("Leave = OUT", accent = EmberCrimson)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
             Button(
                 onClick = {
                     onStartMatch(

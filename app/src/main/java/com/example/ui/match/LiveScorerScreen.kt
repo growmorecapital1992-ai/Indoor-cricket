@@ -1,11 +1,17 @@
 package com.example.ui.match
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +37,7 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.SportsCricket
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,6 +65,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -160,9 +169,11 @@ fun LiveScorerScreen(
     }
 
     var showWicketSheet by remember { mutableStateOf(false) }
+    var showEndConfirm by remember { mutableStateOf(false) }
     var editingDelivery by remember { mutableStateOf<DeliveryEvent?>(null) }
     var pickingBatter by remember { mutableStateOf(false) }
     var pickingBowler by remember { mutableStateOf(false) }
+    val oversReached = maxBalls != null && curInn.legalBalls >= maxBalls
 
     val batTeamPlayers = match.battingTeamFor(match.currentInningsIndex).mapNotNull { state.playersById[it] }
     val bowlTeamPlayers = match.bowlingTeamFor(match.currentInningsIndex).mapNotNull { state.playersById[it] }
@@ -209,7 +220,7 @@ fun LiveScorerScreen(
                         }
                         if (match.currentInningsIndex == 0) {
                             OutlinedButton(
-                                onClick = onStartSecondInnings,
+                                onClick = { showEndConfirm = true },
                                 contentPadding = PaddingValues(horizontal = 10.dp),
                                 border = BorderStroke(1.dp, ChampionshipGold.copy(0.6f)),
                                 modifier = Modifier.height(48.dp).padding(vertical = 4.dp)
@@ -218,7 +229,7 @@ fun LiveScorerScreen(
                             }
                         } else {
                             OutlinedButton(
-                                onClick = onFinishMatch,
+                                onClick = { showEndConfirm = true },
                                 contentPadding = PaddingValues(horizontal = 10.dp),
                                 border = BorderStroke(1.dp, PitchEmerald.copy(0.6f)),
                                 modifier = Modifier.height(48.dp).padding(vertical = 4.dp)
@@ -331,6 +342,46 @@ fun LiveScorerScreen(
                             onClick = { pickingBowler = true },
                             modifier = Modifier.weight(1f)
                         )
+                    }
+                }
+            }
+        }
+
+        // Over Limit Reached Action Banner
+        item {
+            AnimatedVisibility(visible = oversReached) {
+                Surface(
+                    color = ChampionshipGold.copy(alpha = 0.16f),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.5.dp, ChampionshipGold),
+                    modifier = Modifier.fillMaxWidth().animateContentSize()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "OVERS COMPLETE (${curInn.oversText})",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = ChampionshipGold
+                            )
+                            Text(
+                                text = if (match.currentInningsIndex == 0) "Ready to start the chase!" else "Ready to finalize result.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                if (match.currentInningsIndex == 0) onStartSecondInnings() else onFinishMatch()
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = ChampionshipGold, contentColor = ObsidianBg),
+                            modifier = Modifier.height(48.dp)
+                        ) {
+                            Text(if (match.currentInningsIndex == 0) "Start 2nd" else "Finish")
+                        }
                     }
                 }
             }
@@ -463,13 +514,32 @@ fun LiveScorerScreen(
 
         // 4. Primary Indoor Speed Pad: • DOT | 1 | 2 | WIDE
         item {
-            Text(
-                text = if (state.widePending) "WIDE ARMED (+1 extra) — tap runs scored or tap Wide to log" else "TAP DELIVERY (${match.selectedBowlingStyle.label.uppercase()} • ${if (state.ballCountedToggle) "LEGAL BALL" else "RE-BOWL"})",
-                style = MaterialTheme.typography.labelSmall,
-                color = if (state.widePending) FloodlightAmber else TextMuted,
-                modifier = Modifier.padding(horizontal = 2.dp)
-            )
-            Spacer(Modifier.height(6.dp))
+            val statusColor = when {
+                state.widePending -> FloodlightAmber
+                !state.ballCountedToggle -> FloodlightAmber
+                match.selectedBowlingStyle == BowlingStyle.FAST -> EmberCrimson
+                else -> SapphireBlue
+            }
+            val statusLabel = when {
+                state.widePending -> "WIDE ARMED (+1 extra) • tap runs or WD to log"
+                state.ballCountedToggle -> "NEXT BALL: ${match.selectedBowlingStyle.label.uppercase()} • COUNTS IN OVER"
+                else -> "NEXT BALL: ${match.selectedBowlingStyle.label.uppercase()} • RE-BOWL (NOT COUNTED)"
+            }
+            Surface(
+                color = statusColor.copy(alpha = 0.14f),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, statusColor.copy(alpha = 0.4f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = statusLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = statusColor,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
+            Spacer(Modifier.height(8.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -532,7 +602,10 @@ fun LiveScorerScreen(
                 SmallScoreKey("NB", FloodlightAmber) {
                     onRecordBall(0, ExtrasType.NO_BALL, 1, match.rulesSnapshot.noBallsCountAsBall, null)
                 }
-                SmallScoreKey("WD+", FloodlightAmber) { onSetWidePending(!state.widePending) }
+                SmallScoreKey(
+                    label = if (state.widePending) "CANCEL" else "WD+R",
+                    color = if (state.widePending) EmberCrimson else FloodlightAmber
+                ) { onSetWidePending(!state.widePending) }
             }
         }
 
@@ -629,6 +702,48 @@ fun LiveScorerScreen(
             onDismiss = { pickingBowler = false }
         )
     }
+
+    // End Innings / Finish Match Confirmation Dialog
+    if (showEndConfirm) {
+        val isFirst = match.currentInningsIndex == 0
+        AlertDialog(
+            onDismissRequest = { showEndConfirm = false },
+            containerColor = StadiumSurface,
+            title = {
+                Text(
+                    text = if (isFirst) "End 1st Innings?" else "Finish Match?",
+                    color = if (isFirst) ChampionshipGold else PitchEmerald
+                )
+            },
+            text = {
+                Text(
+                    text = if (isFirst) {
+                        "Target will be set to ${curInn.runs + 1} runs and teams will switch sides."
+                    } else {
+                        "This saves the final scorecard to Series & Career leaderboards immediately."
+                    },
+                    color = TextPrimary
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showEndConfirm = false
+                        if (isFirst) onStartSecondInnings() else onFinishMatch()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isFirst) ChampionshipGold else PitchEmerald,
+                        contentColor = ObsidianBg
+                    )
+                ) {
+                    Text(if (isFirst) "Start 2nd Innings" else "Finish Match")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEndConfirm = false }) { Text("Keep Scoring") }
+            }
+        )
+    }
 }
 
 @Composable
@@ -679,13 +794,25 @@ private fun ScoreKeyButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.93f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessHigh),
+        label = "key_bounce"
+    )
+
     Surface(
         color = bg,
         shape = RoundedCornerShape(18.dp),
         border = BorderStroke(1.5.dp, border),
         modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(4.dp),
